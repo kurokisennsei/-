@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>学生积分管理系统</title>
+  <!-- 引入Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入Font Awesome -->
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  
+  <!-- 配置Tailwind自定义主题 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#3b82f6',
+            secondary: '#10b981',
+            accent: '#f59e0b',
+            danger: '#ef4444',
+            dark: '#1e293b',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      }
+    }
+  </script>
+  
+  <!-- 自定义工具类 -->
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .student-card {
+        @apply bg-white rounded-xl shadow-md p-4 transition-all duration-300 hover:shadow-lg;
+      }
+      .podium-1 {
+        @apply border-2 border-accent bg-amber-50;
+      }
+      .podium-2 {
+        @apply border-2 border-gray-400 bg-gray-50;
+      }
+      .podium-3 {
+        @apply border-2 border-amber-700 bg-amber-50;
+      }
+      .btn-action {
+        @apply rounded-full w-8 h-8 flex items-center justify-center transition-all duration-200;
+      }
+    }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+  <!-- 顶部导航栏 -->
+  <header class="bg-primary text-white shadow-md sticky top-0 z-50 transition-all duration-300">
+    <div class="container mx-auto px-4 py-4 flex flex-wrap items-center justify-between">
+      <div class="flex items-center space-x-2">
+        <i class="fa fa-trophy text-2xl text-accent"></i>
+        <h1 class="text-xl md:text-2xl font-bold">学生积分管理系统</h1>
+      </div>
+      
+      <div class="flex flex-wrap gap-2 mt-2 sm:mt-0">
+        <button id="addStudentBtn" class="bg-white text-primary px-4 py-2 rounded-lg flex items-center gap-2 hover:bg-opacity-90 transition-all">
+          <i class="fa fa-plus"></i> 添加学生
+        </button>
+        <button id="importBtn" class="bg-secondary text-white px-4 py-2 rounded-lg flex items-center gap-2 hover:bg-opacity-90 transition-all">
+          <i class="fa fa-upload"></i> 导入
+        </button>
+        <button id="exportBtn" class="bg-secondary text-white px-4 py-2 rounded-lg flex items-center gap-2 hover:bg-opacity-90 transition-all">
+          <i class="fa fa-download"></i> 导出
+        </button>
+        <button id="saveBtn" class="bg-dark text-white px-4 py-2 rounded-lg flex items-center gap-2 hover:bg-opacity-90 transition-all">
+          <i class="fa fa-save"></i> 保存
+        </button>
+        <button id="printBtn" class="bg-accent text-white px-4 py-2 rounded-lg flex items-center gap-2 hover:bg-opacity-90 transition-all">
+          <i class="fa fa-print"></i> 打印
+        </button>
+        <input type="file" id="fileInput" accept=".csv" class="hidden">
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="container mx-auto px-4 py-8">
+    <!-- 统计信息 -->
+    <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="flex items-center gap-4 p-4 border-l-4 border-primary rounded">
+          <div class="bg-primary bg-opacity-10 p-3 rounded-full">
+            <i class="fa fa-users text-2xl text-primary"></i>
+          </div>
+          <div>
+            <p class="text-gray-500 text-sm">总学生数</p>
+            <p id="totalStudents" class="text-2xl font-bold">0</p>
+          </div>
+        </div>
+        
+        <div class="flex items-center gap-4 p-4 border-l-4 border-secondary rounded">
+          <div class="bg-secondary bg-opacity-10 p-3 rounded-full">
+            <i class="fa fa-star text-2xl text-secondary"></i>
+          </div>
+          <div>
+            <p class="text-gray-500 text-sm">总积分</p>
+            <p id="totalPoints" class="text-2xl font-bold">0</p>
+          </div>
+        </div>
+        
+        <div class="flex items-center gap-4 p-4 border-l-4 border-accent rounded">
+          <div class="bg-accent bg-opacity-10 p-3 rounded-full">
+            <i class="fa fa-line-chart text-2xl text-accent"></i>
+          </div>
+          <div>
+            <p class="text-gray-500 text-sm">平均积分</p>
+            <p id="averagePoints" class="text-2xl font-bold">0</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 搜索和过滤 -->
+    <div class="mb-6 flex flex-wrap gap-4 items-center">
+      <div class="relative flex-grow max-w-md">
+        <input type="text" id="searchInput" placeholder="搜索学生姓名..." 
+               class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
+        <i class="fa fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+      </div>
+      
+      <div class="flex items-center gap-2">
+        <label for="sortSelect" class="text-gray-600">排序:</label>
+        <select id="sortSelect" class="border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+          <option value="desc">积分从高到低</option>
+          <option value="asc">积分从低到高</option>
+        </select>
+      </div>
+    </div>
+    
+    <!-- 积分榜单标题 -->
+    <h2 class="text-xl font-bold mb-6 text-gray-800 flex items-center">
+      <i class="fa fa-list-ol text-primary mr-2"></i> 学生积分榜
+    </h2>
+    
+    <!-- 学生列表 -->
+    <div id="studentGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+      <!-- 学生卡片将通过JavaScript动态生成 -->
+    </div>
+    
+    <!-- 空状态提示 -->
+    <div id="emptyState" class="text-center py-16 hidden">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gray-100 mb-4">
+        <i class="fa fa-folder-open-o text-2xl text-gray-400"></i>
+      </div>
+      <h3 class="text-lg font-medium text-gray-900 mb-2">暂无学生数据</h3>
+      <p class="text-gray-500 mb-6">点击"添加学生"按钮开始记录积分，或导入已有的学生数据</p>
+      <button id="emptyAddBtn" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-opacity-90 transition-all">
+        <i class="fa fa-plus mr-1"></i> 添加第一个学生
+      </button>
+    </div>
+  </main>
+
+  <!-- 页脚 -->
+  <footer class="bg-dark text-white py-6">
+    <div class="container mx-auto px-4 text-center">
+      <p>© 2023 学生积分管理系统 | 设计与开发</p>
+    </div>
+  </footer>
+
+  <!-- 添加/编辑学生模态框 -->
+  <div id="studentModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6 transform transition-all scale-95 opacity-0" id="modalContent">
+      <div class="flex justify-between items-center mb-4">
+        <h3 id="modalTitle" class="text-xl font-bold text-gray-800">添加学生</h3>
+        <button id="closeModal" class="text-gray-400 hover:text-gray-600">
+          <i class="fa fa-times text-xl"></i>
+        </button>
+      </div>
+      
+      <form id="studentForm">
+        <input type="hidden" id="studentId">
+        
+        <div class="mb-4">
+          <label for="studentName" class="block text-gray-700 mb-1">学生姓名 *</label>
+          <input type="text" id="studentName" required 
+                 class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
+        </div>
+        
+        <div class="mb-6">
+          <label for="studentPoints" class="block text-gray-700 mb-1">积分</label>
+          <input type="number" id="studentPoints" min="0" value="0" 
+                 class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
+        </div>
+        
+        <div class="flex gap-3">
+          <button type="button" id="cancelBtn" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-all">
+            取消
+          </button>
+          <button type="submit" class="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-opacity-90 transition-all">
+            保存
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 通知提示 -->
+  <div id="toast" class="fixed bottom-4 right-4 bg-dark text-white px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 flex items-center gap-2 z-50">
+    <i id="toastIcon" class="fa fa-check-circle"></i>
+    <span id="toastMessage"></span>
+  </div>
+
+  <script>
+    // 学生数据管理
+    let students = [];
+    let currentEditingId = null;
+    
+    // DOM 元素
+    const studentGrid = document.getElementById('studentGrid');
+    const emptyState = document.getElementById('emptyState');
+    const addStudentBtn = document.getElementById('addStudentBtn');
+    const emptyAddBtn = document.getElementById('emptyAddBtn');
+    const studentModal = document.getElementById('studentModal');
+    const modalContent = document.getElementById('modalContent');
+    const closeModal = document.getElementById('closeModal');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const studentForm = document.getElementById('studentForm');
+    const modalTitle = document.getElementById('modalTitle');
+    const studentId = document.getElementById('studentId');
+    const studentName = document.getElementById('studentName');
+    const studentPoints = document.getElementById('studentPoints');
+    const searchInput = document.getElementById('searchInput');
+    const sortSelect = document.getElementById('sortSelect');
+    const importBtn = document.getElementById('importBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const fileInput = document.getElementById('fileInput');
+    const saveBtn = document.getElementById('saveBtn');
+    const printBtn = document.getElementById('printBtn');
+    const totalStudentsEl = document.getElementById('totalStudents');
+    const totalPointsEl = document.getElementById('totalPoints');
+    const averagePointsEl = document.getElementById('averagePoints');
+    const toast = document.getElementById('toast');
+    const toastIcon = document.getElementById('toastIcon');
+    const toastMessage = document.getElementById('toastMessage');
+    
+    // 初始化
+    function init() {
+      // 从本地存储加载数据
+      loadFromLocalStorage();
+      // 渲染学生列表
+      renderStudents();
+      // 更新统计信息
+      updateStatistics();
+      // 添加事件监听器
+      addEventListeners();
+    }
+    
+    // 添加事件监听器
+    function addEventListeners() {
+      // 添加学生按钮
+      addStudentBtn.addEventListener('click', openAddModal);
+      emptyAddBtn.addEventListener('click', openAddModal);
+      
+      // 关闭模态框
+      closeModal.addEventListener('click', closeModalFunc);
+      cancelBtn.addEventListener('click', closeModalFunc);
+      
+      // 点击模态框外部关闭
+      studentModal.addEventListener('click', (e) => {
+        if (e.target === studentModal) {
+          closeModalFunc();
+        }
+      });
+      
+      // 表单提交
+      studentForm.addEventListener('submit', handleFormSubmit);
+      
+      // 搜索和排序
+      searchInput.addEventListener('input', renderStudents);
+      sortSelect.addEventListener('change', renderStudents);
+      
+      // 导入导出
+      importBtn.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', handleImport);
+      exportBtn.addEventListener('click', handleExport);
+      
+      // 保存和打印
+      saveBtn.addEventListener('click', handleSave);
+      printBtn.addEventListener('click', handlePrint);
+    }
+    
+    // 渲染学生列表
+    function renderStudents() {
+      // 清空网格
+      studentGrid.innerHTML = '';
+      
+      // 获取搜索词和排序方式
+      const searchTerm = searchInput.value.toLowerCase().trim();
+      const sortOrder = sortSelect.value;
+      
+      // 过滤和排序学生
+      let filteredStudents = [...students];
+      
+      // 搜索过滤
+      if (searchTerm) {
+        filteredStudents = filteredStudents.filter(student => 
+          student.name.toLowerCase().includes(searchTerm)
+        );
+      }
+      
+      // 排序
+      filteredStudents.sort((a, b) => {
+        return sortOrder === 'desc' ? b.points - a.points : a.points - b.points;
+      });
+      
+      // 显示空状态或学生卡片
+      if (filteredStudents.length === 0) {
+        emptyState.classList.remove('hidden');
+        studentGrid.classList.add('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+        studentGrid.classList.remove('hidden');
+        
+        // 创建学生卡片
+        filteredStudents.forEach((student, index) => {
+          const card = createStudentCard(student, index + 1); // 排名从1开始
+          studentGrid.appendChild(card);
+        });
+      }
+    }
+    
+    // 创建学生卡片
+    function createStudentCard(student, rank) {
+      const card = document.createElement('div');
+      
+      // 为前三名添加特殊样式
+      let podiumClass = '';
+      let medalIcon = '';
+      
+      if (rank === 1) {
+        podiumClass = 'podium-1';
+        medalIcon = '<i class="fa fa-trophy text-accent ml-1"></i>';
+      } else if (rank === 2) {
+        podiumClass = 'podium-2';
+        medalIcon = '<i class="fa fa-trophy text-gray-400 ml-1"></i>';
+      } else if (rank === 3) {
+        podiumClass = 'podium-3';
+        medalIcon = '<i class="fa fa-trophy text-amber-700 ml-1"></i>';
+      }
+      
+      card.className = `student-card ${podiumClass}`;
+      card.innerHTML = `
+        <div class="flex justify-between items-start mb-2">
+          <span class="text-sm font-medium ${rank <= 3 ? 'text-primary' : 'text-gray-500'}">
+            #${rank}
+          </span>
+          ${rank <= 3 ? `<button class="like-btn text-pink-500 hover:text-pink-600 transition-colors" data-id="${student.id}">
+            <i class="fa fa-thumbs-up"></i>
+          </button>` : ''}
+        </div>
+        <h3 class="font-bold text-lg mb-1">${student.name} ${medalIcon}</h3>
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-2xl font-bold ${student.points > 0 ? 'text-secondary' : 'text-gray-400'}">
+            ${student.points}
+          </span>
+          <span class="text-sm text-gray-500">积分</span>
+        </div>
+        <div class="flex justify-between">
+          <button class="decrease-btn btn-action bg-danger bg-opacity-10 text-danger hover:bg-opacity-20" data-id="${student.id}">
+            <i class="fa fa-minus"></i>
+          </button>
+          <button class="edit-btn btn-action bg-primary bg-opacity-10 text-primary hover:bg-opacity-20" data-id="${student.id}">
+            <i class="fa fa-pencil"></i>
+          </button>
+          <button class="increase-btn btn-action bg-secondary bg-opacity-10 text-secondary hover:bg-opacity-20" data-id="${student.id}">
+            <i class="fa fa-plus"></i>
+          </button>
+        </div>
+      `;
+      
+      // 添加事件监听器
+      card.querySelector('.increase-btn').addEventListener('click', () => updatePoints(student.id, 1));
+      card.querySelector('.decrease-btn').addEventListener('click', () => updatePoints(student.id, -1));
+      card.querySelector('.edit-btn').addEventListener('click', () => openEditModal(student.id));
+      
+      // 前三名添加点赞功能
+      if (rank <= 3) {
+        card.querySelector('.like-btn').addEventListener('click', (e) => {
+          e.currentTarget.classList.add('animate-pulse');
+          setTimeout(() => {
+            e.currentTarget.classList.remove('animate-pulse');
+          }, 500);
+          showToast('点赞成功！', 'fa-thumbs-up', 'text-pink-500');
+        });
+      }
+      
+      return card;
+    }
+    
+    // 打开添加学生模态框
+    function openAddModal() {
+      modalTitle.textContent = '添加学生';
+      studentForm.reset();
+      studentId.value = '';
+      currentEditingId = null;
+      openModal();
+    }
+    
+    // 打开编辑学生模态框
+    function openEditModal(id) {
+      const student = students.find(s => s.id === id);
+      if (student) {
+        modalTitle.textContent = '编辑学生';
+        studentId.value = student.id;
+        studentName.value = student.name;
+        studentPoints.value = student.points;
+        currentEditingId = id;
+        openModal();
+      }
+    }
+    
+    // 打开模态框
+    function openModal() {
+      studentModal.classList.remove('hidden');
+      // 触发动画
+      setTimeout(() => {
+        modalContent.classList.remove('scale-95', 'opacity-0');
+        modalContent.classList.add('scale-100', 'opacity-100');
+      }, 10);
+      // 聚焦输入框
+      studentName.focus();
+    }
+    
+    // 关闭模态框
+    function closeModalFunc() {
+      modalContent.classList.remove('scale-100', 'opacity-100');
+      modalContent.classList.add('scale-95', 'opacity-0');
+      // 完全隐藏模态框
+      setTimeout(() => {
+        studentModal.classList.add('hidden');
+      }, 300);
+    }
+    
+    // 处理表单提交
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      
+      const name = studentName.value.trim();
+      const points = parseInt(studentPoints.value) || 0;
+      
+      if (!name) {
+        showToast('请输入学生姓名', 'fa-exclamation-circle', 'text-danger');
+        return;
+      }
+      
+      if (currentEditingId) {
+        // 更新现有学生
+        const index = students.findIndex(s => s.id === currentEditingId);
+        if (index !== -1) {
+          students[index].name = name;
+          students[index].points = points;
+          showToast('学生信息已更新', 'fa-check-circle', 'text-secondary');
+        }
+      } else {
+        // 添加新学生
+        const newStudent = {
+          id: Date.now().toString(), // 使用时间戳作为唯一ID
+          name,
+          points
+        };
+        students.push(newStudent);
+        showToast('学生添加成功', 'fa-check-circle', 'text-secondary');
+      }
+      
+      // 保存并刷新列表
+      saveToLocalStorage();
+      renderStudents();
+      updateStatistics();
+      closeModalFunc();
+    }
+    
+    // 更新积分
+    function updatePoints(id, amount) {
+      const student = students.find(s => s.id === id);
+      if (student) {
+        // 确保积分不会为负数
+        if (student.points + amount >= 0) {
+          student.points += amount;
+          saveToLocalStorage();
+          renderStudents();
+          updateStatistics();
+          showToast(`${student.name} ${amount > 0 ? '加分' : '减分'}成功`, 'fa-check-circle', 'text-secondary');
+        } else {
+          showToast('积分不能为负数', 'fa-exclamation-circle', 'text-danger');
+        }
+      }
+    }
+    
+    // 更新统计信息
+    function updateStatistics() {
+      const totalStudents = students.length;
+      const totalPoints = students.reduce((sum, student) => sum + student.points, 0);
+      const averagePoints = totalStudents > 0 ? (totalPoints / totalStudents).toFixed(1) : 0;
+      
+      totalStudentsEl.textContent = totalStudents;
+      totalPointsEl.textContent = totalPoints;
+      averagePointsEl.textContent = averagePoints;
+    }
+    
+    // 保存到本地存储
+    function saveToLocalStorage() {
+      localStorage.setItem('studentPoints', JSON.stringify(students));
+    }
+    
+    // 从本地存储加载
+    function loadFromLocalStorage() {
+      const saved = localStorage.getItem('studentPoints');
+      if (saved) {
+        students = JSON.parse(saved);
+      }
+    }
+    
+    // 处理保存按钮
+    function handleSave() {
+      saveToLocalStorage();
+      showToast('数据已保存', 'fa-save', 'text-primary');
+    }
+    
+    // 处理打印
+    function handlePrint() {
+      window.print();
+    }
+    
+    // 处理导出
+    function handleExport() {
+      if (students.length === 0) {
+        showToast('没有数据可导出', 'fa-exclamation-circle', 'text-danger');
+        return;
+      }
+      
+      // 按积分排序
+      const sortedStudents = [...students].sort((a, b) => b.points - a.points);
+      
+      // 创建CSV内容
+      let csvContent = "姓名,积分\n";
+      sortedStudents.forEach(student => {
+        csvContent += `${student.name},${student.points}\n`;
+      });
+      
+      // 创建并下载文件
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `学生积分表_${new Date().toLocaleDateString()}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      showToast('导出成功', 'fa-download', 'text-secondary');
+    }
+    
+    // 处理导入
+    function handleImport(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        try {
+          const content = event.target.result;
+          const lines = content.split('\n');
+          const newStudents = [];
+          
+          // 跳过标题行，从第二行开始处理
+          for (let i = 1; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (line) {
+              const [name, pointsStr] = line.split(',');
+              const points = parseInt(pointsStr) || 0;
+              
+              if (name) {
+                newStudents.push({
+                  id: Date.now().toString() + i, // 生成唯一ID
+                  name: name.trim(),
+                  points: points >= 0 ? points : 0
+                });
+              }
+            }
+          }
+          
+          if (newStudents.length > 0) {
+            students = [...students, ...newStudents];
+            saveToLocalStorage();
+            renderStudents();
+            updateStatistics();
+            showToast(`成功导入 ${newStudents.length} 名学生`, 'fa-upload', 'text-secondary');
+          } else {
+            showToast('未找到有效的学生数据', 'fa-exclamation-circle', 'text-danger');
+          }
+        } catch (error) {
+          showToast('导入失败，请检查文件格式', 'fa-exclamation-circle', 'text-danger');
+          console.error('Import error:', error);
+        }
+      };
+      reader.readAsText(file);
+      
+      // 重置文件输入，允许重复选择同一个文件
+      fileInput.value = '';
+    }
+    
+    // 显示提示消息
+    function showToast(message, icon, colorClass) {
+      toastMessage.textContent = message;
+      toastIcon.className = `fa ${icon}`;
+      toastIcon.className = `fa ${icon} ${colorClass}`;
+      
+      // 显示提示
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      
+      // 3秒后隐藏
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 3000);
+    }
+    
+    // 添加打印样式
+    const style = document.createElement('style');
+    style.textContent = `
+      @media print {
+        header, footer, #searchInput, #sortSelect, .btn-action, 
+        #addStudentBtn, #importBtn, #exportBtn, #saveBtn, #printBtn {
+          display: none !important;
+        }
+        
+        .student-card {
+          break-inside: avoid;
+          margin-bottom: 1rem;
+        }
+        
+        body, main {
+          background: white !important;
+          padding: 0;
+          margin: 0;
+        }
+      }
+    `;
+    document.head.appendChild(style);
+    
+    // 初始化应用
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
